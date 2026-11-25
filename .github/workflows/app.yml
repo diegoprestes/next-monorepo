@@ -16,6 +16,10 @@ on:
         required: true
       VERCEL_PROJECT_ID:
         required: true
+    outputs:
+      preview-url:
+        description: URL of the Vercel preview deployment
+        value: ${{ jobs.deploy-preview.outputs.url }}
 
 permissions:
   contents: read
@@ -47,6 +51,8 @@ jobs:
     needs: lint
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
     # Run from the repository root. The Vercel project's Root Directory
     # selects the app. Zone origins come from the Preview environment.
     env:
@@ -68,7 +74,20 @@ jobs:
       - name: Build preview
         run: vercel build
       - name: Deploy preview
-        run: vercel deploy --prebuilt
+        id: deploy
+        run: |
+          output=$(vercel deploy --prebuilt 2>&1)
+          url=$(printf '%s\n' "$output" | grep -Eo 'https://[^[:space:]]+\.vercel\.app[^[:space:]]*' | tail -n 1 || true)
+          if [ -z "$url" ]; then
+            url=$(printf '%s\n' "$output" | grep -Eo 'https://[^[:space:]]+' | tail -n 1 || true)
+          fi
+          if [ -z "$url" ]; then
+            echo "vercel deploy did not print a preview URL."
+            printf '%s\n' "$output"
+            exit 1
+          fi
+          echo "Preview URL: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
 
   deploy-production:
     needs: lint

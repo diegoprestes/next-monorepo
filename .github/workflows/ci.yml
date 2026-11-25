@@ -87,6 +87,69 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_PROJECTS }}
 
+  preview-urls:
+    needs: [dashboards, whiteboards, projects]
+    if: ${{ github.event_name == 'pull_request' && always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comment with preview URLs
+        uses: actions/github-script@v9
+        env:
+          DASHBOARDS_RESULT: ${{ needs.dashboards.result }}
+          DASHBOARDS_URL: ${{ needs.dashboards.outputs.preview-url }}
+          WHITEBOARDS_RESULT: ${{ needs.whiteboards.result }}
+          WHITEBOARDS_URL: ${{ needs.whiteboards.outputs.preview-url }}
+          PROJECTS_RESULT: ${{ needs.projects.result }}
+          PROJECTS_URL: ${{ needs.projects.outputs.preview-url }}
+        with:
+          script: |
+            const { pathToFileURL } = await import("node:url");
+            const { buildPreviewComment, deployedApps, findPreviewComment } = await import(
+              pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/workflows/preview-comment.mjs`).href
+            );
+
+            const apps = ["dashboards", "whiteboards", "projects"].map((name) => {
+              const key = name.toUpperCase();
+              return {
+                name,
+                result: process.env[`${key}_RESULT`] ?? "",
+                url: process.env[`${key}_URL`] ?? "",
+              };
+            });
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = findPreviewComment(comments);
+            if (deployedApps(apps).length === 0 && !existing) {
+              core.info("No preview URLs for this push.");
+              return;
+            }
+
+            const body = buildPreviewComment(apps);
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+              return;
+            }
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body,
+            });
+
   gate:
     needs: [changes, dashboards, whiteboards, projects]
     if: ${{ always() && !cancelled() }}
