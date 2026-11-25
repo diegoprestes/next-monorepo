@@ -1,0 +1,113 @@
+# Pull requests and pushes to main lint and deploy only the apps affected
+# by the change. Require the gate job in branch protection: a skipped app
+# is success, and a failed app fails the gate.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      dashboards: ${{ steps.filter.outputs.dashboards }}
+      whiteboards: ${{ steps.filter.outputs.whiteboards }}
+      projects: ${{ steps.filter.outputs.projects }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Push runs compare against the previous tip of the branch.
+          # A shallow clone often does not contain that commit.
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          # On push, compare the whole push with the previous tip.
+          # Pull requests ignore base and use the pull request diff.
+          base: ${{ github.ref }}
+          filters: |
+            dashboards:
+              - 'apps/dashboards/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/**'
+            whiteboards:
+              - 'apps/whiteboards/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/**'
+            projects:
+              - 'apps/projects/**'
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/**'
+
+  dashboards:
+    needs: changes
+    if: ${{ needs.changes.outputs.dashboards == 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      app: dashboards
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_DASHBOARDS }}
+
+  whiteboards:
+    needs: changes
+    if: ${{ needs.changes.outputs.whiteboards == 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      app: whiteboards
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_WHITEBOARDS }}
+
+  projects:
+    needs: changes
+    if: ${{ needs.changes.outputs.projects == 'true' }}
+    uses: ./.github/workflows/app.yml
+    with:
+      app: projects
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID_PROJECTS }}
+
+  gate:
+    needs: [changes, dashboards, whiteboards, projects]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail when a selected app did not succeed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          DASHBOARDS: ${{ needs.dashboards.result }}
+          WHITEBOARDS: ${{ needs.whiteboards.result }}
+          PROJECTS: ${{ needs.projects.result }}
+        run: |
+          echo "changes=$CHANGES dashboards=$DASHBOARDS whiteboards=$WHITEBOARDS projects=$PROJECTS"
+          failed=0
+          for result in "$CHANGES" "$DASHBOARDS" "$WHITEBOARDS" "$PROJECTS"; do
+            case "$result" in
+              success|skipped) ;;
+              *)
+                echo "Job finished with $result."
+                failed=1
+                ;;
+            esac
+          done
+          exit "$failed"
