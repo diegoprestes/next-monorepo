@@ -92,6 +92,7 @@ jobs:
     if: ${{ github.event_name == 'pull_request' && always() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
       pull-requests: write
     steps:
