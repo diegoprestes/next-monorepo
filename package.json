@@ -1,0 +1,16 @@
+{
+  "name": "next-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n dashboards,whiteboards,projects -c blue,magenta,green \"npm run dev -w dashboards\" \"npm run dev -w whiteboards\" \"npm run dev -w projects\"",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

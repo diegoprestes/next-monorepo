@@ -1,0 +1,77 @@
+.shell {
+  margin: 0;
+  min-height: 100vh;
+  padding: 24px 24px 24px 72px;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #18181b;
+  font-family: system-ui, sans-serif;
+}
+
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 48px;
+  height: 100vh;
+  padding: 8px 0;
+  background: #fafafa;
+  border-right: 1px solid #e4e4e7;
+}
+
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: #3f3f46;
+  text-decoration: none;
+}
+
+.link:hover,
+.link:focus-visible {
+  background: #e4e4e7;
+  color: #18181b;
+}
+
+.current {
+  background: #e4e4e7;
+  color: #18181b;
+}
+
+.link:focus-visible {
+  outline: 2px solid #18181b;
+  outline-offset: 2px;
+}
+
+.tooltip {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  translate: 0 -50%;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.link:hover .tooltip,
+.link:focus-visible .tooltip {
+  opacity: 1;
+  visibility: visible;
+}
