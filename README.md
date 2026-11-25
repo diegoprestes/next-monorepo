@@ -12,7 +12,8 @@ The shared navigation bar lives in `packages/shared`. Each app rewrites the othe
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
-Override a zone origin with `DASHBOARDS_URL`, `WHITEBOARDS_URL`, or `PROJECTS_URL` when the apps are not on the localhost ports above.
+Copy `.env.example` to `.env.local` before `npm run dev` or `next build`. That file sets `DASHBOARDS_URL`, `WHITEBOARDS_URL`, and `PROJECTS_URL` to the localhost origins above.
