@@ -1,0 +1,118 @@
+# Lint one app, then deploy it. Pull requests deploy a Vercel preview.
+# Pushes to main deploy production through the production environment.
+name: App
+
+on:
+  workflow_call:
+    inputs:
+      app:
+        description: npm workspace to lint and deploy (dashboards, whiteboards, or projects)
+        required: true
+        type: string
+    secrets:
+      VERCEL_TOKEN:
+        required: true
+      VERCEL_ORG_ID:
+        required: true
+      VERCEL_PROJECT_ID:
+        required: true
+    outputs:
+      preview-url:
+        description: URL of the Vercel preview deployment
+        value: ${{ jobs.deploy-preview.outputs.url }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        env:
+          APP: ${{ inputs.app }}
+        run: |
+          case "$APP" in
+            dashboards|whiteboards|projects) ;;
+            *)
+              echo "Unsupported app: $APP"
+              exit 1
+              ;;
+          esac
+          npm run lint -w "$APP"
+
+  deploy-preview:
+    needs: lint
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.url }}
+    # Run from the repository root. The Vercel project's Root Directory
+    # selects the app. Zone origins come from the Preview environment.
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+      - name: Link Vercel project
+        run: node .github/workflows/link-vercel-project.mjs
+      - name: Pull Vercel preview settings
+        run: vercel pull --yes --environment=preview
+      - name: Build preview
+        run: vercel build
+      - name: Deploy preview
+        id: deploy
+        run: |
+          output=$(vercel deploy --prebuilt 2>&1)
+          url=$(printf '%s\n' "$output" | grep -Eo 'https://[^[:space:]]+\.vercel\.app[^[:space:]]*' | tail -n 1 || true)
+          if [ -z "$url" ]; then
+            url=$(printf '%s\n' "$output" | grep -Eo 'https://[^[:space:]]+' | tail -n 1 || true)
+          fi
+          if [ -z "$url" ]; then
+            echo "vercel deploy did not print a preview URL."
+            printf '%s\n' "$output"
+            exit 1
+          fi
+          echo "Preview URL: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  deploy-production:
+    needs: lint
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    # Reviewers configured on this environment can hold the production deploy.
+    # Run from the repository root. Zone origins come from Production.
+    environment: production
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+      - name: Link Vercel project
+        run: node .github/workflows/link-vercel-project.mjs
+      - name: Pull Vercel production settings
+        run: vercel pull --yes --environment=production
+      - name: Build production
+        run: vercel build --prod
+      - name: Deploy production
+        run: vercel deploy --prebuilt --prod
