@@ -1,0 +1,18 @@
+---
+description: Prefix saved plan names with the date they are stored
+alwaysApply: true
+---
+
+# Plan names
+
+When saving a plan in the repo, start the name with the local date as `YYYYMMDD`.
+
+- Filename: `docs/plans/YYYYMMDD-short-name.md`
+- Frontmatter `name`: `YYYYMMDD Short title`
+
+Use the date the plan is saved. Do not add dashes inside the date.
+
+```text
+docs/plans/20261125-ci-and-vercel-deploys.md
+name: 20261125 CI and Vercel deploys
+```
