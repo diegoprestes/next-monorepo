@@ -1,5 +1,5 @@
 ---
-name: 20261126 CI and Vercel deploys
+name: 20261125 CI and Vercel deploys
 overview: Add path-filtered GitHub Actions that lint and preview-deploy only the affected Next.js apps, deploy each one to production on main, and replace the localhost zone-url fallback with a root env file.
 todos:
   - id: env-files

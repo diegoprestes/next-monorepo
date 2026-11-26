@@ -13,6 +13,6 @@ When saving a plan in the repo, start the name with the local date as `YYYYMMDD`
 Use the date the plan is saved. Do not add dashes inside the date.
 
 ```text
-docs/plans/20261126-ci-and-vercel-deploys.md
-name: 20261126 CI and Vercel deploys
+docs/plans/20261125-ci-and-vercel-deploys.md
+name: 20261125 CI and Vercel deploys
 ```
