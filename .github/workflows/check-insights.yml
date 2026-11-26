@@ -1,0 +1,32 @@
+# One-shot check of /_vercel/insights/view on the protected previews.
+# Removed after the check. Does not stay on main.
+name: Check insights
+
+on:
+  push:
+    branches:
+      - feat/vercel-web-analytics
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Confirm insights view requests
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID_DASHBOARDS: ${{ secrets.VERCEL_PROJECT_ID_DASHBOARDS }}
+          VERCEL_PROJECT_ID_WHITEBOARDS: ${{ secrets.VERCEL_PROJECT_ID_WHITEBOARDS }}
+          VERCEL_PROJECT_ID_PROJECTS: ${{ secrets.VERCEL_PROJECT_ID_PROJECTS }}
+        run: node .github/workflows/check-insights.mjs
