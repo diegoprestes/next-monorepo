@@ -46,6 +46,7 @@ jobs:
               ;;
           esac
           npm run lint -w "$APP"
+          npm run lint -w @repo/shared
 
   deploy-preview:
     needs: lint
